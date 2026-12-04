@@ -6,7 +6,7 @@ fetch(API+'/api/config').catch(()=>{});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 let best=null,on=false,voices=[],ctx,stream,proc,src,ana,raf,queue=Promise.resolve();
 // voice activity settings
-const START=0.018, STOP=0.012, HANG_MS=800, MIN_MS=450, MAX_MS=14000;
+const START=0.018, STOP=0.012, HANG_MS=650, MIN_MS=450, MAX_MS=14000;
 function setStatus(t,a){$('status').textContent=t;$('status').classList.toggle('on',!!a)}
 function hint(t,err){$('hint').textContent=t;$('hint').style.color=err?'#e86a5a':''}
 function loadVoices(){if(!('speechSynthesis' in window))return;voices=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));best=voices.find(v=>/natural|neural|google us|samantha|aria|jenny/i.test(v.name))||voices.find(v=>/en-US/i.test(v.lang))||voices[0]}
