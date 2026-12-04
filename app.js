@@ -1,18 +1,19 @@
 const $=id=>document.getElementById(id);
-const bars=$('bars');for(let i=0;i<28;i++)bars.appendChild(document.createElement('i'));
-const mic=$('mic'),stage=document.querySelector('.stage');
-let on=false,voices=[],ctx,stream,proc,src,ana,raf,queue=Promise.resolve();
+const bars=$('bars');for(let i=0;i<17;i++)bars.appendChild(document.createElement('i'));
+const mic=$('mic'),stage=document.body;
+const API=/github\.io$/.test(location.hostname)?'https://sada-translator.onrender.com':'';
+fetch(API+'/api/config').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+let best=null,on=false,voices=[],ctx,stream,proc,src,ana,raf,queue=Promise.resolve();
 // voice activity settings
 const START=0.018, STOP=0.012, HANG_MS=800, MIN_MS=450, MAX_MS=14000;
 function setStatus(t,a){$('status').textContent=t;$('status').classList.toggle('on',!!a)}
 function hint(t,err){$('hint').textContent=t;$('hint').style.color=err?'#e86a5a':''}
-function loadVoices(){if(!('speechSynthesis' in window))return;voices=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));const s=$('voice');s.innerHTML='';
- voices.forEach((v,i)=>{const o=document.createElement('option');o.value=i;o.textContent=v.name+' ('+v.lang+')';s.appendChild(o)});
- const best=voices.findIndex(v=>/natural|neural|google us|samantha|aria|jenny/i.test(v.name));if(best>=0)s.value=best}
+function loadVoices(){if(!('speechSynthesis' in window))return;voices=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));best=voices.find(v=>/natural|neural|google us|samantha|aria|jenny/i.test(v.name))||voices.find(v=>/en-US/i.test(v.lang))||voices[0]}
 loadVoices();if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=loadVoices;
 function unlockSpeech(){try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
 function speak(t){if(!$('speak').checked||!('speechSynthesis' in window))return;const u=new SpeechSynthesisUtterance(t);
- const v=voices[$('voice').value];if(v){u.voice=v;u.lang=v.lang}else u.lang='en-US';u.rate=1.02;speechSynthesis.speak(u)}
+ const v=best;if(v){u.voice=v;u.lang=v.lang}else u.lang='en-US';u.rate=1.02;speechSynthesis.speak(u)}
 function wavFrom(chunks,rate){let n=0;chunks.forEach(c=>n+=c.length);const ratio=rate/16000,len=Math.floor(n/ratio),pcm=new Int16Array(len);
  const all=new Float32Array(n);let o=0;chunks.forEach(c=>{all.set(c,o);o+=c.length});
  for(let i=0;i<len;i++){const a=all[Math.floor(i*ratio)]||0;pcm[i]=Math.max(-1,Math.min(1,a))*32767}
@@ -23,7 +24,7 @@ function wavFrom(chunks,rate){let n=0;chunks.forEach(c=>n+=c.length);const ratio
 function send(blob){
  $('ar').textContent='...';$('ar').classList.add('interim');setStatus('Translating',true);
  queue=queue.then(async()=>{
-  try{let j,r;for(let i=0;i<2;i++){const t0=performance.now();r=await fetch('/api/speech',{method:'POST',headers:{'Content-Type':'audio/wav'},body:blob});j=await r.json();if(r.ok){j.ms=Math.round(performance.now()-t0);break}}
+  try{let j,r;for(let i=0;i<2;i++){const t0=performance.now();r=await fetch(API+'/api/speech',{method:'POST',headers:{'Content-Type':'audio/wav'},body:blob});j=await r.json();if(r.ok){j.ms=Math.round(performance.now()-t0);break}}
    if(!r.ok)throw new Error(j.error||'failed');
    $('ar').classList.remove('interim');
    if(!j.ar){$('ar').textContent='...';return}
@@ -44,8 +45,8 @@ async function start(){
   if(!speaking&&rms>START){speaking=true;t0=now;chunks=[];lastVoice=now;$('ar').textContent='Listening...';$('ar').classList.add('interim')}
   if(speaking){chunks.push(x);if(rms>STOP)lastVoice=now;
    if(now-lastVoice>HANG_MS||now-t0>MAX_MS){speaking=false;const dur=lastVoice-t0;const c=chunks;chunks=[];if(dur>=MIN_MS)send(wavFrom(c,ctx.sampleRate));else{$('ar').textContent='...';$('ar').classList.remove('interim')}}}};
- (function loop(){ana.getByteFrequencyData(d);for(let i=0;i<el.length;i++)el[i].style.height=Math.max(6,d[i%d.length]/255*56)+'px';raf=requestAnimationFrame(loop)})();
+ let lf=0;(function loop(t){raf=requestAnimationFrame(loop);if(t-lf<45)return;lf=t;ana.getByteFrequencyData(d);for(let i=0;i<el.length;i++)el[i].style.transform='scaleY('+Math.max(.15,d[i+1]/255)+')'})();
  on=true;ui();hint('Listening. Speak in Egyptian Arabic, then pause.')}
-function stop(){on=false;cancelAnimationFrame(raf);try{proc.disconnect();src.disconnect()}catch(e){}if(stream)stream.getTracks().forEach(t=>t.stop());if(ctx)ctx.close();[...bars.children].forEach(b=>b.style.height='6px');ui();hint('Tap to start')}
+function stop(){on=false;cancelAnimationFrame(raf);try{proc.disconnect();src.disconnect()}catch(e){}if(stream)stream.getTracks().forEach(t=>t.stop());if(ctx)ctx.close();[...bars.children].forEach(b=>b.style.transform='scaleY(.15)');ui();hint('Tap the microphone and speak')}
 function ui(){stage.classList.toggle('on-air',on);setStatus(on?'Live':'Ready',on)}
-mic.onclick=()=>on?stop():start();$('clear').onclick=()=>{$('log').innerHTML=''}
+mic.onclick=()=>on?stop():start();$('clear').onclick=()=>{$('log').innerHTML=''};$('hist').onclick=()=>{$('panel').hidden=false};$('close').onclick=()=>{$('panel').hidden=true}
