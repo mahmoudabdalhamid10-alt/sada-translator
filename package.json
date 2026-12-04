@@ -1,0 +1,1 @@
+{"name":"sada","version":"1.0.0","description":"Live Egyptian Arabic to English speech translator","main":"server.js","scripts":{"start":"node server.js"},"engines":{"node":">=20"}}
