@@ -4,18 +4,18 @@ const GEM=process.env.GEMINI_API_KEY||'';
 const PORT=process.env.PORT||8787, GROQ=process.env.GROQ_API_KEY||'';
 const cache=new Map(); let lastErr='';
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.json':'application/json'};
-async function gemini(q){
-  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent',{method:'POST',signal:AbortSignal.timeout(7000),
+async function gemini(q,model){
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',signal:AbortSignal.timeout(5000),
    headers:{'Content-Type':'application/json','x-goog-api-key':GEM},
    body:JSON.stringify({systemInstruction:{parts:[{text:'You are a live interpreter. Translate the Egyptian Arabic speech transcript into natural, fluent spoken English. Understand Egyptian slang and idioms and keep the meaning and tone. Output only the English translation, nothing else.'}]},
-   contents:[{role:'user',parts:[{text:q}]}],generationConfig:{temperature:0.2,maxOutputTokens:300}})});
+   contents:[{role:'user',parts:[{text:q}]}],generationConfig:{temperature:0.2,maxOutputTokens:1000,thinkingConfig:{thinkingLevel:'minimal'}}})});
   if(!r.ok){let m='';try{m=((await r.json()).error||{}).message||''}catch(e){}throw new Error('gemini '+r.status+' '+m.slice(0,120))}
   const j=await r.json(); const t=(((j.candidates||[])[0]||{}).content||{parts:[]}).parts.map(p=>p.text||'').join('').trim();
   if(!t) throw new Error('empty'); return t;
 }
 async function translate(q,sl,tl){
   const k=sl+tl+q; if(cache.has(k)) return cache.get(k);
-  if(GEM&&sl==='ar'){try{const t=await gemini(q);cache.set(k,t);return t}catch(e){lastErr=String(e.message||e)}}
+  if(GEM&&sl==='ar'){for(const m of ['gemini-3.1-flash-lite','gemini-3.5-flash-lite','gemini-flash-latest']){try{const t=await gemini(q,m);cache.set(k,t);return t}catch(e){lastErr=String(e.message||e)}}}
   const u='https://api.mymemory.translated.net/get?q='+encodeURIComponent(q)+'&langpair='+sl+'|'+tl;
   const r=await fetch(u,{signal:AbortSignal.timeout(6000)}); const j=await r.json();
   let t=(j.responseData&&j.responseData.translatedText)||'';
