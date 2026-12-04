@@ -11,8 +11,8 @@ if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=loa
 function speak(t){if(!$('speak').checked||!('speechSynthesis' in window))return;const u=new SpeechSynthesisUtterance(t);
  const v=voices[$('voice').value];if(v){u.voice=v;u.lang=v.lang}else u.lang='en-US';u.rate=1.02;speechSynthesis.speak(u)}
 async function translate(text){const t0=performance.now();
- const r=await fetch('/api/translate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
- const j=await r.json();if(!r.ok)throw new Error(j.error);return{text:j.text,ms:Math.round(performance.now()-t0)}}
+ let r,j;for(let i=0;i<2;i++){r=await fetch('/api/translate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});j=await r.json();if(r.ok)break}
+ if(!r.ok)throw new Error(j.error);return{text:j.text,ms:Math.round(performance.now()-t0)}}
 function commit(ar){ar=ar.trim();if(!ar)return;
  queue=queue.then(async()=>{try{const r=await translate(ar);$('en').textContent=r.text;$('lat').textContent=r.ms+' ms';
   const li=document.createElement('li');li.innerHTML='<div class="a"></div><div class="e"></div>';li.children[0].textContent=ar;li.children[1].textContent=r.text;$('log').prepend(li);speak(r.text)}
