@@ -29,21 +29,24 @@ async function stt(buf,type){ // optional Whisper path (Groq whisper-large-v3-tu
   const r=await fetch('https://api.groq.com/openai/v1/audio/transcriptions',{method:'POST',headers:{Authorization:'Bearer '+GROQ},body:fd});
   if(!r.ok) throw new Error('stt '+r.status); return (await r.json()).text||'';
 }
-async function speech(wav){
+async function speechOnce(wav,m,ms){
   const prompt='This is a short audio clip of someone speaking Egyptian Arabic. Transcribe exactly what was said in Arabic script, then translate it into natural, fluent spoken English, understanding Egyptian slang and idioms. If there is no clear speech, return empty strings. Reply as JSON: {"ar":"...","en":"..."}';
-  let last='';
-  for(const m of ['gemini-3.1-flash-lite','gemini-3.1-flash-lite','gemini-3.5-flash-lite']){
-    try{
-      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',signal:AbortSignal.timeout(9000),
-        headers:{'Content-Type':'application/json','x-goog-api-key':GEM},
-        body:JSON.stringify({contents:[{role:'user',parts:[{inlineData:{mimeType:'audio/wav',data:wav.toString('base64')}},{text:prompt}]}],
-        generationConfig:{temperature:0,maxOutputTokens:600,responseMimeType:'application/json',thinkingConfig:{thinkingLevel:'minimal'}}})});
-      if(!r.ok){let e='';try{e=((await r.json()).error||{}).message||''}catch(x){}throw new Error('gemini '+r.status+' '+e.slice(0,100))}
-      const j=await r.json(); const t=(((j.candidates||[])[0]||{}).content||{parts:[]}).parts.map(p=>p.text||'').join('');
-      const o=JSON.parse(t.replace(/^```json|```$/g,'').trim()); return {ar:String(o.ar||'').trim(),en:String(o.en||'').trim()};
-    }catch(e){last=String(e.message||e)}
-  }
-  throw new Error('speech unavailable ('+last+')');
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',signal:AbortSignal.timeout(ms),
+    headers:{'Content-Type':'application/json','x-goog-api-key':GEM},
+    body:JSON.stringify({contents:[{role:'user',parts:[{inlineData:{mimeType:'audio/wav',data:wav.toString('base64')}},{text:prompt}]}],
+    generationConfig:{temperature:0,maxOutputTokens:600,responseMimeType:'application/json',thinkingConfig:{thinkingLevel:'minimal'}}})});
+  if(!r.ok){let e='';try{e=((await r.json()).error||{}).message||''}catch(x){}throw new Error('gemini '+r.status+' '+e.slice(0,100))}
+  const j=await r.json(); const t=(((j.candidates||[])[0]||{}).content||{parts:[]}).parts.map(p=>p.text||'').join('');
+  const o=JSON.parse(t.replace(/^```json|```$/g,'').trim()); return {ar:String(o.ar||'').trim(),en:String(o.en||'').trim()};
+}
+// Gemini latency spikes: race hedged requests, first success wins
+function speech(wav){
+  return new Promise((resolve,reject)=>{
+    let fails=0,done=false,last='';const plan=[[0,'gemini-3.1-flash-lite'],[3000,'gemini-3.1-flash-lite'],[6000,'gemini-3-flash-preview']];
+    const timers=plan.map(([d,m])=>setTimeout(async()=>{ if(done)return;
+      try{const o=await speechOnce(wav,m,9000); if(!done){done=true;timers.forEach(clearTimeout);resolve(o)}}
+      catch(e){last=String(e.message||e);if(++fails===plan.length&&!done)reject(new Error('speech unavailable ('+last+')'))}},d));
+  });
 }
 const zlib=require('zlib');
 function crc(b){let c,t=crc.t||(crc.t=Array.from({length:256},(_,n)=>{c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;return c>>>0}));c=0xFFFFFFFF;for(const x of b)c=t[(c^x)&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
