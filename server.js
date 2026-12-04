@@ -29,7 +29,23 @@ async function stt(buf,type){ // optional Whisper path (Groq whisper-large-v3-tu
   const r=await fetch('https://api.groq.com/openai/v1/audio/transcriptions',{method:'POST',headers:{Authorization:'Bearer '+GROQ},body:fd});
   if(!r.ok) throw new Error('stt '+r.status); return (await r.json()).text||'';
 }
-function body(req){return new Promise(r=>{const c=[];req.on('data',d=>c.push(d));req.on('end',()=>r(Buffer.concat(c)))})}
+async function speech(wav){
+  const prompt='This is a short audio clip of someone speaking Egyptian Arabic. Transcribe exactly what was said in Arabic script, then translate it into natural, fluent spoken English, understanding Egyptian slang and idioms. If there is no clear speech, return empty strings. Reply as JSON: {"ar":"...","en":"..."}';
+  let last='';
+  for(const m of ['gemini-3.1-flash-lite','gemini-3.1-flash-lite','gemini-3.5-flash-lite']){
+    try{
+      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',signal:AbortSignal.timeout(9000),
+        headers:{'Content-Type':'application/json','x-goog-api-key':GEM},
+        body:JSON.stringify({contents:[{role:'user',parts:[{inlineData:{mimeType:'audio/wav',data:wav.toString('base64')}},{text:prompt}]}],
+        generationConfig:{temperature:0,maxOutputTokens:600,responseMimeType:'application/json',thinkingConfig:{thinkingLevel:'minimal'}}})});
+      if(!r.ok){let e='';try{e=((await r.json()).error||{}).message||''}catch(x){}throw new Error('gemini '+r.status+' '+e.slice(0,100))}
+      const j=await r.json(); const t=(((j.candidates||[])[0]||{}).content||{parts:[]}).parts.map(p=>p.text||'').join('');
+      const o=JSON.parse(t.replace(/^```json|```$/g,'').trim()); return {ar:String(o.ar||'').trim(),en:String(o.en||'').trim()};
+    }catch(e){last=String(e.message||e)}
+  }
+  throw new Error('speech unavailable ('+last+')');
+}
+function body(req){return new Promise(r=>{const c=[];let n=0;req.on('data',d=>{n+=d.length;if(n>3000000){req.destroy();return}c.push(d)});req.on('end',()=>r(Buffer.concat(c)))})}
 http.createServer(async(req,res)=>{
   const u=new URL(req.url,'http://x'); const send=(c,o)=>{res.writeHead(c,{'Content-Type':'application/json'});res.end(JSON.stringify(o))};
   try{
@@ -38,6 +54,11 @@ http.createServer(async(req,res)=>{
       const {text,from='ar',to='en'}=JSON.parse((await body(req)).toString());
       if(!text||text.length>600) return send(400,{error:'bad text'});
       const t0=Date.now(); return send(200,{text:await translate(text.trim(),from,to),ms:Date.now()-t0});
+    }
+    if(u.pathname==='/api/speech'&&req.method==='POST'){
+      if(!GEM) return send(501,{error:'not configured'});
+      const b=await body(req); if(b.length<2000||b.length>2500000) return send(400,{error:'bad audio'});
+      const t0=Date.now(); const o=await speech(b); return send(200,{...o,ms:Date.now()-t0});
     }
     if(u.pathname==='/api/stt'&&req.method==='POST'){
       if(!GROQ) return send(501,{error:'whisper not configured'});
