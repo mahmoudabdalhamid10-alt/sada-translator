@@ -3,7 +3,7 @@ const http=require('http'),fs=require('fs'),path=require('path');
 const GEM=process.env.GEMINI_API_KEY||'';
 const PORT=process.env.PORT||8787, GROQ=process.env.GROQ_API_KEY||'';
 const cache=new Map(); let lastErr='';
-const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.json':'application/json'};
+const mime={'.webmanifest':'application/manifest+json','.png':'image/png','.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.json':'application/json'};
 async function gemini(q,model){
   const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',signal:AbortSignal.timeout(4000),
    headers:{'Content-Type':'application/json','x-goog-api-key':GEM},
@@ -47,6 +47,8 @@ async function speech(wav){
 }
 function body(req){return new Promise(r=>{const c=[];let n=0;req.on('data',d=>{n+=d.length;if(n>3000000){req.destroy();return}c.push(d)});req.on('end',()=>r(Buffer.concat(c)))})}
 http.createServer(async(req,res)=>{
+  res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Access-Control-Allow-Headers','Content-Type');
+  if(req.method==='OPTIONS'){res.writeHead(204);return res.end()}
   const u=new URL(req.url,'http://x'); const send=(c,o)=>{res.writeHead(c,{'Content-Type':'application/json'});res.end(JSON.stringify(o))};
   try{
     if(u.pathname==='/api/config') return send(200,{whisper:!!GROQ,gemini:!!GEM});
@@ -66,7 +68,7 @@ http.createServer(async(req,res)=>{
     }
     let p=u.pathname==='/'?'/index.html':u.pathname; p=path.normalize(p).replace(/^(\.\.[\/\\])+/,'');
     const f=path.join(__dirname,p);
-    if(!['/index.html','/style.css','/app.js'].includes(p)||!fs.existsSync(f)){res.writeHead(404);return res.end('Not found')}
+    if(!['/index.html','/style.css','/app.js','/manifest.webmanifest','/sw.js','/icon-192.png','/icon-512.png'].includes(p)||!fs.existsSync(f)){res.writeHead(404);return res.end('Not found')}
     res.writeHead(200,{'Content-Type':mime[path.extname(f)]||'application/octet-stream'}); fs.createReadStream(f).pipe(res);
   }catch(e){send(502,{error:String(e.message||e)})}
 }).listen(PORT,()=>console.log('Sada on :'+PORT));
