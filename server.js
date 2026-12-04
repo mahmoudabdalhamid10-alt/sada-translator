@@ -45,6 +45,18 @@ async function speech(wav){
   }
   throw new Error('speech unavailable ('+last+')');
 }
+const zlib=require('zlib');
+function crc(b){let c,t=crc.t||(crc.t=Array.from({length:256},(_,n)=>{c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;return c>>>0}));c=0xFFFFFFFF;for(const x of b)c=t[(c^x)&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function chunk(t,d){const l=Buffer.alloc(4);l.writeUInt32BE(d.length);const td=Buffer.concat([Buffer.from(t),d]);const c=Buffer.alloc(4);c.writeUInt32BE(crc(td));return Buffer.concat([l,td,c])}
+const icons={};
+function icon(n){ if(icons[n])return icons[n]; const raw=Buffer.alloc((n*3+1)*n),cx=n/2;
+  for(let y=0;y<n;y++){raw[y*(n*3+1)]=0;for(let x=0;x<n;x++){const d=Math.hypot(x+.5-cx,y+.5-cx)/n;let c=[12,15,20];
+   if(d<.34)c=[40,32,16];if(d<.24)c=[120,92,40];if(d<.14)c=[232,176,74];
+   const dx=Math.abs(x+.5-cx)/n,dy=(y+.5-cx)/n; if(dx<.045&&dy>-.09&&dy<.04)c=[26,20,5]; if(dx<.012&&dy>=.04&&dy<.12)c=[26,20,5];
+   if(dy>0.0&&dy<.09&&Math.abs(Math.hypot(dx,dy-.0)-.075)<.012)c=[26,20,5];
+   const o=y*(n*3+1)+1+x*3;raw[o]=c[0];raw[o+1]=c[1];raw[o+2]=c[2]}}
+  const ih=Buffer.alloc(13);ih.writeUInt32BE(n,0);ih.writeUInt32BE(n,4);ih[8]=8;ih[9]=2;
+  return icons[n]=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ih),chunk('IDAT',zlib.deflateSync(raw)),chunk('IEND',Buffer.alloc(0))])}
 function body(req){return new Promise(r=>{const c=[];let n=0;req.on('data',d=>{n+=d.length;if(n>3000000){req.destroy();return}c.push(d)});req.on('end',()=>r(Buffer.concat(c)))})}
 http.createServer(async(req,res)=>{
   res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Access-Control-Allow-Headers','Content-Type');
@@ -66,6 +78,7 @@ http.createServer(async(req,res)=>{
       if(!GROQ) return send(501,{error:'whisper not configured'});
       return send(200,{text:await stt(await body(req),req.headers['content-type']||'audio/webm')});
     }
+    if(u.pathname==='/icon-192.png'||u.pathname==='/icon-512.png'){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public, max-age=86400'});return res.end(icon(u.pathname.includes('512')?512:192))}
     let p=u.pathname==='/'?'/index.html':u.pathname; p=path.normalize(p).replace(/^(\.\.[\/\\])+/,'');
     const f=path.join(__dirname,p);
     if(!['/index.html','/style.css','/app.js','/manifest.webmanifest','/sw.js','/icon-192.png','/icon-512.png'].includes(p)||!fs.existsSync(f)){res.writeHead(404);return res.end('Not found')}
