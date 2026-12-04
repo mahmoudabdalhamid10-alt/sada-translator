@@ -1,20 +1,24 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0c0f14">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Sada">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png">
 <title>Sada | Speak Egyptian, be heard in English</title>
 <link rel="stylesheet" href="style.css"></head><body>
-<main>
-<header><div class="brand"><span class="dot"></span>Sada <small>صدى</small></div>
-<div class="status" id="status">Ready</div></header>
-<section class="hero"><h1>Speak Egyptian.<br><em>Be heard in English.</em></h1>
-<p>Talk naturally. Sada translates each phrase as you finish it and speaks it out loud.</p></section>
-<section class="stage">
-<div class="bars" id="bars" aria-hidden="true"></div>
-<button id="mic" aria-label="Start listening"><svg viewBox="0 0 24 24" width="30" height="30"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12h-2z"/></svg></button>
-<div class="hint" id="hint">Tap to start</div>
+<div class="app">
+<header><div class="brand"><span class="dot"></span>Sada <small>صدى</small></div><div class="status" id="status">Ready</div></header>
+<section class="cards">
+<div class="card ar"><label>Arabic</label><p id="ar" dir="rtl" lang="ar">...</p></div>
+<div class="card en"><label>English <span id="lat"></span></label><p id="en">...</p></div>
 </section>
-<section class="live"><div class="card ar"><label>Arabic</label><p id="ar" dir="rtl" lang="ar">...</p></div>
-<div class="card en"><label>English <span id="lat"></span></label><p id="en">...</p></div></section>
-<section class="log"><div class="logh"><span>Conversation</span><button id="clear">Clear</button></div><ul id="log"></ul></section>
-<footer><label class="sw"><input type="checkbox" id="speak" checked><span></span>Speak translation</label>
-<select id="voice" aria-label="Voice"></select></footer>
-</main><script src="app.js"></script></body></html>
+<div class="hint" id="hint">Tap the microphone and speak</div>
+<div class="bars" id="bars" aria-hidden="true"></div>
+<nav class="dock">
+<label class="sw"><input type="checkbox" id="speak" checked><span></span><em>Voice</em></label>
+<button id="mic" aria-label="Start listening"><svg viewBox="0 0 24 24" width="34" height="34"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12h-2z"/></svg></button>
+<button id="hist" class="ghost">History</button>
+</nav>
+</div>
+<aside id="panel" hidden><div class="ph"><span>History</span><span><button id="clear" class="ghost">Clear</button><button id="close" class="ghost">Close</button></span></div><ul id="log"></ul></aside>
+<script src="app.js"></script></body></html>
